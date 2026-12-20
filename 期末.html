@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智慧決策轉盤</title>
+  <style>
+    :root {
+      --bg: #f4f7f5;
+      --card-bg: #ffffff;
+      --text-main: #2d3748;
+      --text-muted: #718096;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --accent: #10b981;
+      --danger: #ef4444;
+      --top-badge-bg: #fef3c7;
+      --top-badge-text: #b45309;
+      --border: #e2e8f0;
+      --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.06), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: 1.85rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #1e293b;
+      margin-bottom: 6px;
+    }
+
+    header p {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+      border: 1px solid rgba(226, 232, 240, 0.8);
+    }
+
+    /* 左欄：轉盤區 */
+    .wheel-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .wheel-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      aspect-ratio: 1 / 1;
+      margin: 18px 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 醒目紅色指針 */
+    .pointer {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 18px solid transparent;
+      border-right: 18px solid transparent;
+      border-top: 38px solid #dc2626;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.28));
+      z-index: 10;
+    }
+
+    .pointer::after {
+      content: "";
+      position: absolute;
+      top: -42px;
+      left: -8px;
+      width: 16px;
+      height: 16px;
+      background: #991b1b;
+      border: 3px solid #ffffff;
+      border-radius: 50%;
+    }
+
+    canvas#wheelCanvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    }
+
+    .center-hub {
+      position: absolute;
+      width: 48px;
+      height: 48px;
+      background: #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      border: 4px solid #e2e8f0;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .spin-btn {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: #fff;
+      border: none;
+      padding: 14px 48px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+
+    .spin-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.45);
+    }
+
+    .spin-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .spin-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* 右欄：設定與統計 */
+    .right-column {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .theme-selector {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .theme-selector label {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    select, input[type="text"], input[type="number"] {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.95rem;
+      color: var(--text-main);
+      background: #f8fafc;
+      outline: none;
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+
+    select:focus, input[type="text"]:focus, input[type="number"]:focus {
+      border-color: var(--primary);
+      background: #ffffff;
+    }
+
+    .theme-selector select {
+      flex: 1;
+      cursor: pointer;
+    }
+
+    /* 選項列表 */
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding-right: 4px;
+      margin-bottom: 14px;
+    }
+
+    .option-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f8fafc;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .color-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .option-item input[type="text"] {
+      flex: 1;
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 4px 6px;
+    }
+
+    .option-item input[type="text"]:focus {
+      background: #fff;
+      border-color: var(--primary);
+    }
+
+    .weight-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .weight-group input[type="number"] {
+      width: 62px;
+      padding: 4px 6px;
+      text-align: center;
+      background: #fff;
+    }
+
+    .btn-delete {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 1.15rem;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+      transition: color 0.15s, background 0.15s;
+    }
+
+    .btn-delete:hover {
+      color: var(--danger);
+      background: #fee2e2;
+    }
+
+    /* 新增選項列 */
+    .add-option-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .add-option-row input[type="text"] {
+      flex: 1;
+    }
+
+    .add-option-row input[type="number"] {
+      width: 72px;
+      text-align: center;
+    }
+
+    .btn-add {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s;
+    }
+
+    .btn-add:hover {
+      opacity: 0.9;
+    }
+
+    /* 防呆提示 */
+    .helper-hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    /* 統計與歷史區 */
+    .btn-clear {
+      background: #fff1f2;
+      border: 1px solid #fecdd3;
+      color: #be123c;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-clear:hover {
+      background: #ffe4e6;
+    }
+
+    .stats-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+    }
+
+    .stats-table th, .stats-table td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stats-table th {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.82rem;
+    }
+
+    .stats-table td.num, .stats-table th.num {
+      text-align: right;
+    }
+
+    .stats-table tr.top-row {
+      background-color: #fffbeb;
+    }
+
+    .top-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 2px 7px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--top-badge-text);
+      background: var(--top-badge-bg);
+      border: 1px solid #fde68a;
+      border-radius: 999px;
+      vertical-align: middle;
+    }
+
+    .history-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 92px;
+      overflow-y: auto;
+    }
+
+    .history-tag {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #dbeafe;
+      font-size: 0.82rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .empty-hint {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      text-align: center;
+      padding: 12px 0;
+    }
+
+    /* 彈出結果視窗 (Modal) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    .modal-overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-box {
+      background: #ffffff;
+      border-radius: 22px;
+      padding: 34px 40px;
+      text-align: center;
+      max-width: 380px;
+      width: 90%;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.22);
+      transform: translateY(12px) scale(0.92);
+      transition: transform 0.22s ease;
+      border: 1px solid #e2e8f0;
+    }
+
+    .modal-overlay.show .modal-box {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-icon {
+      font-size: 2.5rem;
+      margin-bottom: 6px;
+    }
+
+    .modal-label {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .modal-result {
+      font-size: 1.9rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 24px;
+      word-break: break-word;
+    }
+
+    .modal-btn {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: #fff;
+      border: none;
+      padding: 11px 32px;
+      border-radius: 999px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+    }
+
+    .modal-btn:hover {
+      background: var(--primary-hover);
+    }
+
+    /* RWD */
+    @media (max-width: 860px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+      .wheel-wrapper {
+        max-width: 340px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>智慧決策轉盤</h1>
+    <p>自由設定選項與機率權重，交給轉盤幫你輕鬆做決定</p>
+  </header>
+
+  <main class="container">
+    <!-- 左欄：轉盤區 -->
+    <section class="card wheel-section">
+      <div class="wheel-wrapper">
+        <div class="pointer" aria-hidden="true"></div>
+        <canvas id="wheelCanvas" width="520" height="520"></canvas>
+        <div class="center-hub" aria-hidden="true"></div>
+      </div>
+      <button id="spinBtn" class="spin-btn">開始旋轉</button>
+    </section>
+
+    <!-- 右欄：設定與歷史統計區 -->
+    <div class="right-column">
+      <!-- 選項設定卡 -->
+      <section class="card">
+        <div class="section-title">
+          <span>選項與權重設定</span>
+          <span id="totalWeightBadge" style="font-size: 0.82rem; font-weight: 500; color: #64748b;">總權重：0</span>
+        </div>
+
+        <div class="theme-selector">
+          <label for="themeSelect">預設主題：</label>
+          <select id="themeSelect">
+            <option value="food">靜宜周邊美食</option>
+            <option value="study">讀書科目</option>
+            <option value="leisure">休閒活動</option>
+          </select>
+        </div>
+
+        <div id="optionsList" class="options-list"></div>
+
+        <div class="add-option-row">
+          <input type="text" id="newOptionText" placeholder="輸入新選項名稱..." />
+          <input type="number" id="newOptionWeight" value="1" min="1" step="1" title="機率權重（最小為 1）" />
+          <button id="addOptionBtn" class="btn-add">＋ 新增</button>
+        </div>
+        <div class="helper-hint">※ 權重最小值為 1，若輸入 0、負數或留空將自動修正為 1。</div>
+      </section>
+
+      <!-- 歷史紀錄與統計卡 -->
+      <section class="card">
+        <div class="section-title">
+          <span>歷史紀錄與統計（<span id="totalSpins">0</span> 次）</span>
+          <button id="clearHistoryBtn" class="btn-clear">清除紀錄</button>
+        </div>
+
+        <div id="statsContainer">
+          <div class="empty-hint">尚未有抽籤紀錄，快點擊「開始旋轉」吧！</div>
+        </div>
+
+        <div style="margin-top: 12px;">
+          <div style="font-size: 0.85rem; font-weight: 600; color: #475569; margin-bottom: 8px;">最近抽中順序：</div>
+          <div id="historyTags" class="history-tags"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 中獎結果彈出視窗 (Modal) -->
+  <div id="resultModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-box">
+      <div class="modal-icon">🎉</div>
+      <div id="modalTitle" class="modal-label">抽中結果</div>
+      <div id="modalResultText" class="modal-result"></div>
+      <button id="closeModalBtn" class="modal-btn">太好了！</button>
+    </div>
+  </div>
+
+  <!-- 提示用彈出視窗 (取代 alert) -->
+  <div id="noticeModal" class="modal-overlay" role="alertdialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-icon">💡</div>
+      <div class="modal-label">溫馨提示</div>
+      <div id="noticeModalText" style="font-size: 1.08rem; font-weight: 600; color: #334155; margin-bottom: 22px;"></div>
+      <button id="closeNoticeBtn" class="modal-btn">知道了</button>
+    </div>
+  </div>
+
+  <script>
+    // 清新馬卡龍配色盤
+    const PALETTE = [
+      "#60a5fa", "#34d399", "#fbbf24", "#f87171",
+      "#a78bfa", "#38bdf8", "#fb923c", "#f472b6",
+      "#4ade80", "#818cf8", "#2dd4bf", "#facc15"
+    ];
+
+    // 預設主題資料（已在地化並示範不同權重）
+    const PRESET_THEMES = {
+      food: [
+        { label: "北勢東路滷味", weight: 3 },
+        { label: "炒飯街", weight: 2 },
+        { label: "鍋燒意麵", weight: 1 },
+        { label: "健康餐盒", weight: 1 },
+        { label: "拉麵", weight: 1 },
+        { label: "早午餐", weight: 1 }
+      ],
+      study: [
+        { label: "Java 程式設計", weight: 2 },
+        { label: "Android App (Kotlin)", weight: 2 },
+        { label: "Python 資料分析", weight: 1 },
+        { label: "經濟學", weight: 1 },
+        { label: "統計學", weight: 1 }
+      ],
+      leisure: [
+        { label: "晉宜公園野餐", weight: 1 },
+        { label: "看中華職棒轉播", weight: 2 },
+        { label: "追動畫電影", weight: 1 },
+        { label: "聽音樂放空", weight: 1 },
+        { label: "出門喝手搖飲", weight: 1 }
+      ]
+    };
+
+    // 應用程式狀態
+    let options = [];
+    let history = [];
+    let currentAngle = 0;
+    let isSpinning = false;
+
+    // DOM 元素
+    const canvas = document.getElementById("wheelCanvas");
+    const ctx = canvas.getContext("2d");
+    const spinBtn = document.getElementById("spinBtn");
+    const themeSelect = document.getElementById("themeSelect");
+    const optionsListEl = document.getElementById("optionsList");
+    const totalWeightBadge = document.getElementById("totalWeightBadge");
+    const newOptionText = document.getElementById("newOptionText");
+    const newOptionWeight = document.getElementById("newOptionWeight");
+    const addOptionBtn = document.getElementById("addOptionBtn");
+    const statsContainer = document.getElementById("statsContainer");
+    const totalSpinsEl = document.getElementById("totalSpins");
+    const historyTagsEl = document.getElementById("historyTags");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+    const resultModal = document.getElementById("resultModal");
+    const modalResultText = document.getElementById("modalResultText");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+    const noticeModal = document.getElementById("noticeModal");
+    const noticeModalText = document.getElementById("noticeModalText");
+    const closeNoticeBtn = document.getElementById("closeNoticeBtn");
+
+    // 防呆函式：確保權重最小為 1
+    function sanitizeWeight(value) {
+      const num = parseFloat(value);
+      if (isNaN(num) || num < 1) return 1;
+      return num;
+    }
+
+    function showNotice(msg) {
+      noticeModalText.textContent = msg;
+      noticeModal.classList.add("show");
+    }
+
+    // 載入指定主題
+    function loadTheme(themeKey) {
+      const preset = PRESET_THEMES[themeKey] || [];
+      options = preset.map(item => ({
+        label: item.label,
+        weight: sanitizeWeight(item.weight)
+      }));
+      currentAngle = 0;
+      renderOptions();
+      drawWheel();
+    }
+
+    // 計算有效總權重
+    function getTotalWeight() {
+      return options.reduce((sum, opt) => sum + sanitizeWeight(opt.weight), 0);
+    }
+
+    // 繪製加權轉盤
+    function drawWheel() {
+      const size = canvas.width;
+      const center = size / 2;
+      const radius = center - 10;
+      const totalWeight = getTotalWeight();
+
+      ctx.clearRect(0, 0, size, size);
+
+      if (options.length === 0 || totalWeight <= 0) {
+        ctx.beginPath();
+        ctx.arc(center, center, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fill();
+        ctx.fillStyle = "#64748b";
+        ctx.font = "bold 20px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("請先新增選項", center, center);
+        return;
+      }
+
+      let startAngle = currentAngle;
+
+      options.forEach((opt, index) => {
+        const weight = sanitizeWeight(opt.weight);
+        const sliceAngle = (weight / totalWeight) * Math.PI * 2;
+        const endAngle = startAngle + sliceAngle;
+
+        // 繪製扇形
+        ctx.beginPath();
+        ctx.moveTo(center, center);
+        ctx.arc(center, center, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = PALETTE[index % PALETTE.length];
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        // 繪製文字
+        if (sliceAngle > 0.14) {
+          ctx.save();
+          ctx.translate(center, center);
+          ctx.rotate(startAngle + sliceAngle / 2);
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 20px -apple-system, 'Microsoft JhengHei', sans-serif";
+          ctx.shadowColor = "rgba(0,0,0,0.25)";
+          ctx.shadowBlur = 4;
+
+          const text = opt.label.length > 9 ? opt.label.slice(0, 8) + "…" : opt.label;
+          ctx.fillText(text, radius - 26, 0);
+          ctx.restore();
+        }
+
+        startAngle = endAngle;
+      });
+    }
+
+    // 渲染右側選項設定列表
+    function renderOptions() {
+      optionsListEl.innerHTML = "";
+      totalWeightBadge.textContent = `總權重：${Number(getTotalWeight().toFixed(2))}`;
+
+      options.forEach((opt, index) => {
+        const item = document.createElement("div");
+        item.className = "option-item";
+
+        const dot = document.createElement("span");
+        dot.className = "color-dot";
+        dot.style.backgroundColor = PALETTE[index % PALETTE.length];
+
+        const textInput = document.createElement("input");
+        textInput.type = "text";
+        textInput.value = opt.label;
+        textInput.addEventListener("input", (e) => {
+          options[index].label = e.target.value.trim() || `選項 ${index + 1}`;
+          drawWheel();
+        });
+
+        const weightGroup = document.createElement("div");
+        weightGroup.className = "weight-group";
+        const weightLabel = document.createElement("span");
+        weightLabel.textContent = "權重";
+
+        const weightInput = document.createElement("input");
+        weightInput.type = "number";
+        weightInput.min = "1";
+        weightInput.step = "1";
+        weightInput.value = sanitizeWeight(opt.weight);
+
+        // 即時防呆修正：只要輸入 0、負數或非法值就自動拉回 1
+        const enforceMinWeight = (e) => {
+          const safeVal = sanitizeWeight(e.target.value);
+          options[index].weight = safeVal;
+          if (parseFloat(e.target.value) !== safeVal) {
+            e.target.value = safeVal;
+          }
+          totalWeightBadge.textContent = `總權重：${Number(getTotalWeight().toFixed(2))}`;
+          drawWheel();
+        };
+        weightInput.addEventListener("change", enforceMinWeight);
+        weightInput.addEventListener("blur", enforceMinWeight);
+        weightInput.addEventListener("input", () => {
+          const raw = parseFloat(weightInput.value);
+          if (!isNaN(raw) && raw >= 1) {
+            options[index].weight = raw;
+            totalWeightBadge.textContent = `總權重：${Number(getTotalWeight().toFixed(2))}`;
+            drawWheel();
+          }
+        });
+
+        weightGroup.appendChild(weightLabel);
+        weightGroup.appendChild(weightInput);
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "btn-delete";
+        delBtn.title = "刪除選項";
+        delBtn.textContent = "×";
+        delBtn.addEventListener("click", () => {
+          if (isSpinning) return;
+          options.splice(index, 1);
+          renderOptions();
+          drawWheel();
+        });
+
+        item.appendChild(dot);
+        item.appendChild(textInput);
+        item.appendChild(weightGroup);
+        item.appendChild(delBtn);
+        optionsListEl.appendChild(item);
+      });
+    }
+
+    // 渲染歷史紀錄與統計表格（含「最常抽中」醒目標籤）
+    function renderStats() {
+      const total = history.length;
+      totalSpinsEl.textContent = total;
+
+      if (total === 0) {
+        statsContainer.innerHTML = `<div class="empty-hint">尚未有抽籤紀錄，快點擊「開始旋轉」吧！</div>`;
+        historyTagsEl.innerHTML = "";
+        return;
+      }
+
+      const counts = {};
+      history.forEach(name => {
+        counts[name] = (counts[name] || 0) + 1;
+      });
+
+      const sortedEntries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      const maxCount = sortedEntries[0][1];
+
+      let tableHTML = `
+        <table class="stats-table">
+          <thead>
+            <tr>
+              <th>選項名稱</th>
+              <th class="num">累計次數</th>
+              <th class="num">抽中百分比</th>
+            </tr>
+          </thead>
+          <tbody>
+      `;
+
+      sortedEntries.forEach(([name, count]) => {
+        const pct = ((count / total) * 100).toFixed(1);
+        const isTop = count === maxCount;
+        tableHTML += `
+          <tr class="${isTop ? "top-row" : ""}">
+            <td>
+              ${escapeHTML(name)}
+              ${isTop ? `<span class="top-badge">最常抽中</span>` : ""}
+            </td>
+            <td class="num">${count} 次</td>
+            <td class="num">${pct}%</td>
+          </tr>
+        `;
+      });
+
+      tableHTML += `</tbody></table>`;
+      statsContainer.innerHTML = tableHTML;
+
+      historyTagsEl.innerHTML = history
+        .slice(0, 30)
+        .map(name => `<span class="history-tag">${escapeHTML(name)}</span>`)
+        .join("");
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    // 判斷正上方紅色指針（-Math.PI / 2）指向的選項
+    function getWinnerAtAngle(angle) {
+      const totalWeight = getTotalWeight();
+      const pointerAngle = (-Math.PI / 2 - angle) % (Math.PI * 2);
+      const normalized = (pointerAngle + Math.PI * 2) % (Math.PI * 2);
+
+      let accumulated = 0;
+      for (const opt of options) {
+        const w = sanitizeWeight(opt.weight);
+        const slice = (w / totalWeight) * Math.PI * 2;
+        if (normalized >= accumulated && normalized < accumulated + slice) {
+          return opt.label;
+        }
+        accumulated += slice;
+      }
+      return options[options.length - 1]?.label || "";
+    }
+
+    // 開始旋轉
+    function spinWheel() {
+      if (isSpinning) return;
+      if (options.length === 0) {
+        showNotice("請先在右側新增至少一個選項！");
+        return;
+      }
+
+      isSpinning = true;
+      spinBtn.disabled = true;
+
+      const randomTargetOffset = Math.random() * Math.PI * 2;
+      const extraSpins = (5 + Math.floor(Math.random() * 3)) * Math.PI * 2;
+      const startAngle = currentAngle;
+      const finalAngle = startAngle + extraSpins + randomTargetOffset;
+      const duration = 4200;
+      const startTime = performance.now();
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const easeOut = 1 - Math.pow(1 - progress, 4);
+        currentAngle = startAngle + (finalAngle - startAngle) * easeOut;
+        drawWheel();
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          currentAngle = finalAngle % (Math.PI * 2);
+          drawWheel();
+
+          const winner = getWinnerAtAngle(currentAngle);
+          history.unshift(winner);
+          renderStats();
+
+          modalResultText.textContent = winner;
+          resultModal.classList.add("show");
+
+          isSpinning = false;
+          spinBtn.disabled = false;
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // 事件綁定
+    themeSelect.addEventListener("change", (e) => {
+      if (isSpinning) return;
+      loadTheme(e.target.value);
+    });
+
+    addOptionBtn.addEventListener("click", () => {
+      if (isSpinning) return;
+      const label = newOptionText.value.trim();
+      if (!label) {
+        showNotice("請輸入選項名稱後再新增！");
+        newOptionText.focus();
+        return;
+      }
+      const weight = sanitizeWeight(newOptionWeight.value);
+      options.push({ label, weight });
+      newOptionText.value = "";
+      newOptionWeight.value = "1";
+      renderOptions();
+      drawWheel();
+    });
+
+    newOptionWeight.addEventListener("change", (e) => {
+      e.target.value = sanitizeWeight(e.target.value);
+    });
+
+    newOptionText.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") addOptionBtn.click();
+    });
+
+    spinBtn.addEventListener("click", spinWheel);
+
+    clearHistoryBtn.addEventListener("click", () => {
+      if (history.length === 0) return;
+      history = [];
+      renderStats();
+    });
+
+    closeModalBtn.addEventListener("click", () => resultModal.classList.remove("show"));
+    resultModal.addEventListener("click", (e) => {
+      if (e.target === resultModal) resultModal.classList.remove("show");
+    });
+
+    closeNoticeBtn.addEventListener("click", () => noticeModal.classList.remove("show"));
+    noticeModal.addEventListener("click", (e) => {
+      if (e.target === noticeModal) noticeModal.classList.remove("show");
+    });
+
+    // 初始化
+    loadTheme("food");
+    renderStats();
+  </script>
+</body>
+</html>
